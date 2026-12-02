@@ -1,7 +1,11 @@
-import io
+import subprocess
 from functools import lru_cache
 
+import numpy as np
+
 from app.config import settings
+
+SAMPLE_RATE = 16000
 
 
 @lru_cache(maxsize=1)
@@ -28,8 +32,25 @@ def gpu_count() -> int:
         return 0
 
 
+def decode_audio(data: bytes) -> np.ndarray:
+    """Decode any audio format to 16 kHz mono float32 using ffmpeg."""
+    result = subprocess.run(
+        [
+            "ffmpeg", "-nostdin", "-loglevel", "error",
+            "-i", "pipe:0",
+            "-f", "f32le", "-ac", "1", "-ar", str(SAMPLE_RATE),
+            "pipe:1",
+        ],
+        input=data,
+        capture_output=True,
+        check=True,
+    )
+    return np.frombuffer(result.stdout, dtype=np.float32)
+
+
 def transcribe_audio(data: bytes) -> dict:
-    segments, info = get_model().transcribe(io.BytesIO(data), vad_filter=True)
+    audio = decode_audio(data)
+    segments, info = get_model().transcribe(audio, vad_filter=True)
     text = " ".join(segment.text.strip() for segment in segments)
     return {
         "text": text,
