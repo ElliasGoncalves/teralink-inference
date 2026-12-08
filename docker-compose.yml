@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      - "8100:8000"
+      - "127.0.0.1:8100:8000"
     volumes:
       - hf-cache:/root/.cache/huggingface
     deploy:
